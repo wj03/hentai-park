@@ -1398,7 +1398,7 @@ private enum DetailDestination: Hashable, Identifiable {
           showBack: true, tr: tr,
           back: { self.chapter = nil }, library: library, changeChapter: { self.chapter = $0 }, navigationAnchor: $novelAnchor
         ).id(chapter)
-      } else if work.media == "video" {
+      } else if work.media == "video" || work.media == "voice" {
         MovieReader(
           key: chapter,
           title: work.chapters.first { $0.id == chapter.chapterId }?.title ?? work.title,
@@ -1570,8 +1570,14 @@ private enum DetailDestination: Hashable, Identifiable {
                     }
                 }
               if work.media == "voice" {
-                Button(tr(detail.voiceRoot?.type == "directory" ? "打开目录" : "播放")) {
-                  browsingVoice = true
+                let isDirectory = detail.voiceRoot?.type == "directory" || (detail.chapters?.count ?? 0) > 1
+                Button(tr(isDirectory ? "打开目录" : "播放")) {
+                  if isDirectory {
+                    browsingVoice = true
+                  } else {
+                    let singleId = detail.singleChapterId.flatMap { $0.isEmpty ? nil : $0 } ?? "_"
+                    chapter = ChapterKey(source: site.key, workId: work.workId, chapterId: work.chapters.first?.id ?? singleId)
+                  }
                 }
               }
               if work.contentDomain == "onlineGame" && work.media == "game" {

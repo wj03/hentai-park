@@ -595,7 +595,7 @@ extension ProgressSession {
       let readable =
         (media == "novel" && capabilities["textChapter"] as? Bool == true)
         || (media == "comic" && capabilities["chapter"] as? Bool == true)
-        || (media == "video" && domain != "live"
+        || (media == "video"
           && (capabilities["videos"] as? Bool == true || capabilities["webVideo"] as? Bool == true))
       var chapters: [OfflineChapter] = []
       if readable {
