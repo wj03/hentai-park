@@ -870,6 +870,7 @@ impl RouteHost {
                         self.browser.clone(),
                     )?)
                 };
+                let line_label = line.label.clone();
                 let hls = client(line)?;
                 let variants = self
                     .runtime
@@ -897,7 +898,17 @@ impl RouteHost {
                             denied = true;
                             continue;
                         }
-                        other => grant.extend(other?),
+                        other => {
+                            let mut expanded = other?;
+                            if values.len() > 1 && !line_label.is_empty() {
+                                for item in &mut expanded {
+                                    if item.label != line_label {
+                                        item.label = format!("{line_label} · {}", item.label);
+                                    }
+                                }
+                            }
+                            grant.extend(expanded);
+                        }
                     }
                 }
             } else {

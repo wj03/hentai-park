@@ -493,7 +493,11 @@ final class AppleSourceBrowser: SourceBrowser, @unchecked Sendable {
         jar.getAllCookies { done.resume(returning: $0) }
       }
       guard !closed, current?.id == id else { return }
-      let agent = try? await view.evaluateJavaScript("navigator.userAgent", in: nil, in: .defaultClient)
+      let agent: String? = await withCheckedContinuation { done in
+        view.evaluateJavaScript("navigator.userAgent", in: nil, in: .defaultClient) { result in
+          done.resume(returning: try? result.get() as? String)
+        }
+      }
       guard !closed, current?.id == id else { return }
       let headers = SiteWindowCookies.headers(cookies, host: host, url: url)
       if value.removeValue(forKey: "_hiddenGate") as? Bool == true || recovering,
@@ -515,7 +519,7 @@ final class AppleSourceBrowser: SourceBrowser, @unchecked Sendable {
         }
       }
       value["cookies"] = headers
-      value["userAgent"] = agent as? String
+      value["userAgent"] = agent
       reusable = !recovering
       let encoded = try? JSONSerialization.data(withJSONObject: value)
       complete(id, encoded.map { String(decoding: $0, as: UTF8.self) } ?? raw)
@@ -579,19 +583,18 @@ final class AppleSourceBrowser: SourceBrowser, @unchecked Sendable {
     }
   }
 
+  private func allowedSubframe(_ url: URL?) -> Bool {
+    guard let url else { return false }
+    let raw = url.absoluteString
+    if raw == "about:blank" || raw == "about:srcdoc" { return true }
+    return url.scheme?.lowercased() == "https" && url.host?.lowercased() == "challenges.cloudflare.com" &&
+      url.user == nil && url.password == nil && (url.port == nil || url.port == 443)
+  }
+
   func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
     if action.targetFrame?.isMainFrame != true {
-      let raw = action.request.url?.absoluteString ?? ""
-      let host = action.request.url?.host?.lowercased()
-      let isCf = action.request.url?.scheme?.lowercased() == "https" && host == "challenges.cloudflare.com" &&
-        action.request.url?.user == nil && action.request.url?.password == nil &&
-        (action.request.url?.port == nil || action.request.url?.port == 443)
-      if raw == "about:blank" || raw == "about:srcdoc" || isCf {
-        decisionHandler(.allow)
-      } else {
-        decisionHandler(.cancel)
-      }
+      decisionHandler(!closed && allowedSubframe(action.request.url) ? .allow : .cancel)
       return
     }
     guard !closed, allowed(action.request.url) else {
@@ -604,7 +607,11 @@ final class AppleSourceBrowser: SourceBrowser, @unchecked Sendable {
 
   func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
                decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
-    guard !closed, response.isForMainFrame, allowed(response.response.url) else {
+    if !response.isForMainFrame {
+      decisionHandler(!closed && allowedSubframe(response.response.url) ? .allow : .cancel)
+      return
+    }
+    guard !closed, allowed(response.response.url) else {
       decisionHandler(.cancel)
       close(#"{"error":"BLOCKED"}"#)
       return

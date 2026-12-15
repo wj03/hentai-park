@@ -175,14 +175,18 @@ Park.register({
     const id = this.validId(value), cached = this.cachedRoom(id);
     const stream = cached ? cached.stream : String((await this.room(value)).cam.streamName || id);
     if(!/^\d{6,12}$/.test(stream)) throw Park.error('PARSE','直播数据无效');
-    // 原站列表给出的播放主机优先，其次是原站配置的备用域。
+    // 备用镜像域（如 doppiocdn.org）在国内/亚洲网络下通常更稳定，排在前面；同时给每条线路区分名称，默认优先 720P 避免最高码率卡顿。
     let current = '';
     try { const u = new URL(cached?.hls || ''); if (u.protocol === 'https:' && /^[a-z0-9.-]+$/i.test(u.hostname)) current = u.hostname; } catch (_) {}
-    const hosts = [...new Set([current, ...(await this.hlsDomains()).map(domain => 'edge-hls.' + domain)].filter(Boolean))];
+    const fallbacks = (await this.hlsDomains()).map(domain => 'edge-hls.' + domain);
+    const hosts = [...new Set([...fallbacks, current].filter(Boolean))];
     // 原站原生播放器的公开协议参数；主清单会将它传给各清晰度。同名线路是镜像，应用按顺序取第一个可用的。
-    return hosts.map((host, index) => ({
-      url:'https://'+host+'/hls/'+stream+'/master/'+stream+'_auto.m3u8?pkey=B0p93vi8Uj6AYyZb',
-      format:'hls',label:'直播',preferred:index===0,headers:{Referer:this.BASE+'/'},
-    }));
+    return hosts.map((host, index) => {
+      const shortHost = host.replace(/^edge-hls\./, '');
+      return {
+        url:'https://'+host+'/hls/'+stream+'/master/'+stream+'_auto.m3u8?pkey=B0p93vi8Uj6AYyZb',
+        format:'hls',label:'线路'+(index+1)+'('+shortHost+')',quality:720,preferred:index===0,headers:{Referer:this.BASE+'/'},
+      };
+    });
   }
 });

@@ -100,7 +100,8 @@ def build(stage):
     resources = package / 'Generated/ParkSources'
     source_resources(resources)
     version_file = package / 'Generated/BuildVersion.xcconfig'
-    version_file.write_text(apple_identity(), encoding='utf8', newline='\n')
+    with version_file.open('w', encoding='utf8', newline='\n') as f:
+        f.write(apple_identity())
     shutil.copytree(APPLE / 'App', package / 'App')
     shutil.copytree(APPLE / 'Park.xcodeproj', package / 'Park.xcodeproj', ignore=shutil.ignore_patterns('xcuserdata'))
     shutil.copyfile(APPLE / 'Park.xcconfig', package / 'Park.xcconfig')

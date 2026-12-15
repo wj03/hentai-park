@@ -132,14 +132,15 @@ async fn serve(State(s): State<Arc<Live>>, req: Request) -> Response<Body> {
         _ => return empty(StatusCode::NOT_FOUND),
     };
     let _permit = tokio::select! {biased;_=s.stop.cancelled()=>return empty(StatusCode::GONE),p=s.permits.acquire()=>p};
-    let mut registry = s.tracks[index].lock().await;
     if let Some(key) = resource {
-        let segment = registry
-            .current
-            .get(key)
-            .or_else(|| registry.previous.get(key))
-            .cloned();
-        drop(registry);
+        let segment = {
+            let registry = s.tracks[index].lock().await;
+            registry
+                .current
+                .get(key)
+                .or_else(|| registry.previous.get(key))
+                .cloned()
+        };
         let Some(segment) = segment else {
             return empty(StatusCode::NOT_FOUND);
         };
@@ -154,11 +155,17 @@ async fn serve(State(s): State<Arc<Live>>, req: Request) -> Response<Body> {
         }
     } else {
         match s.client.media(url, true, &s.stop).await {
-            Ok(list) => resource_response(
-                &req,
-                "application/vnd.apple.mpegurl",
-                registry.refresh(list, name).into(),
-            ),
+            Ok(list) => {
+                let body = {
+                    let mut registry = s.tracks[index].lock().await;
+                    registry.refresh(list, name)
+                };
+                resource_response(
+                    &req,
+                    "application/vnd.apple.mpegurl",
+                    body.into(),
+                )
+            }
             Err(_) => empty(StatusCode::BAD_GATEWAY),
         }
     }

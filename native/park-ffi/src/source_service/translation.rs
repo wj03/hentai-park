@@ -98,6 +98,15 @@ impl SourceService {
             .sessions
             .partition("_translation", Purpose::Translation)
             .map_err(|_| SourceFailure::Storage)?;
+        static TRANSLATE_SLOTS: std::sync::OnceLock<tokio::sync::Semaphore> = std::sync::OnceLock::new();
+        let _slot = self.routes.runtime.block_on(async {
+            let sem = TRANSLATE_SLOTS.get_or_init(|| tokio::sync::Semaphore::new(2));
+            tokio::select! {
+                biased;
+                _ = request.cancelled.cancelled() => Err(SourceFailure::Cancelled),
+                permit = sem.acquire() => permit.map_err(|_| SourceFailure::Unavailable),
+            }
+        })?;
         let response = self
             .routes
             .runtime
