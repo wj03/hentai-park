@@ -1099,9 +1099,13 @@ enum SourceResultsMerge {
               }
             } else {
               let aspect = ParkAspect.batchAspect(for: visible, mediaType: site.mediaType, category: site.category)
-              let columns = aspect >= 1.0
-                ? [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
-                : [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
+              #if os(iOS)
+              let isPad = UIDevice.current.userInterfaceIdiom == .pad
+              #else
+              let isPad = false
+              #endif
+              let columnCount = aspect >= 1.0 ? (isPad ? 3 : 2) : (isPad ? 5 : 3)
+              let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: columnCount)
               LazyVGrid(columns: columns, spacing: 14) {
                 ForEach(visible) { item in
                   ParkWorkCard(session: session, library: library, site: site, work: item, aspect: aspect,

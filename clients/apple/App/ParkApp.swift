@@ -521,7 +521,8 @@ private enum LibraryDestination {
         GeometryReader { geometry in
             let fitsColumns = geometry.size.width >= (textSize.isAccessibilityCategory ? 1024 : 740)
             #if os(iOS)
-            let wide = UIDevice.current.userInterfaceIdiom == .pad && fitsColumns
+            // iPad 与 iPhone 统一使用现代全屏 Tab + Stack 布局，避免回退到旧式侧边栏分栏极简界面。
+            let wide = false
             #else
             let wide = fitsColumns
             #endif
